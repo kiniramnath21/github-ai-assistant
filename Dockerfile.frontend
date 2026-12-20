@@ -1,0 +1,41 @@
+
+FROM python:3.14-slim
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PIP_NO_CACHE_DIR=1 \
+    PIP_DISABLE_PIP_VERSION_CHECK=1 \
+    STREAMLIT_BROWSER_GATHER_USAGE_STATS=false
+
+WORKDIR /app
+
+# Install only frontend dependencies
+RUN python -m pip install --upgrade pip \
+    && python -m pip install \
+       streamlit==1.68.0 \
+       requests==2.34.2 \
+       python-dotenv==1.2.4 \
+    && python -m pip check
+
+# Create a non-root application user
+RUN groupadd --gid 10001 appgroup \
+    && useradd --uid 10001 \
+       --gid appgroup \
+       --create-home appuser
+
+# Copy only the frontend source
+COPY --chown=appuser:appgroup app/__init__.py ./app/
+COPY --chown=appuser:appgroup app/frontend/ ./app/frontend/
+
+ENV PYTHONPATH=/app
+
+USER appuser
+
+EXPOSE 8501
+
+CMD ["python", "-m", "streamlit", "run", \
+     "app/frontend/main.py", \
+     "--server.address=0.0.0.0", \
+     "--server.port=8501", \
+     "--server.headless=true", \
+     "--browser.gatherUsageStats=false"]
